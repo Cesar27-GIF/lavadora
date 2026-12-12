@@ -28,13 +28,14 @@ const G=[['lav','Exprimido → Lavado',1,60,.1],['tex','Lavado → Exprimido',1,
 const LN=['Llenado','Remojo','Lavado','Enjuague','Drenar/Exprimir','No abrir'],RC=590.6;
 // Abierta desde el sitio https (instalable en cualquier teléfono): habla con la lavadora por la red de casa
 const H=location.protocol=='https:',B=H?(gs('ip')||'http://lavadora.local'):'';
+const F=(u,o)=>fetch(B+u,H?{...o,targetAddressSpace:'local'}:o);  // permiso de red local de Chrome: deja pedir http a la lavadora desde https
 if(H&&(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1))location.replace('http://lavadora.local/');  // Safari bloquea http desde https: en iPhone se usa directa
 let E=null,tE=0,AM=0,S='home',tab='a',sel=-1,needSel=0,selU=0,fin=null,finC=0,canc=0,busyU=0,scr='',CY=[],CL=gs('k'),TE=gs('t'),iv=0,t0=0;
 const enC=x=>x=='CORRIENDO'||x=='PAUSA',mm=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},du=ms=>{const m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' h '+m%60+' min':m+' min'};
 const fases=i=>[...new Set((CI[i]?CI[i][2]:'').split(' → ').map(x=>x.split(' ')[0]))];
-function cmd(c){return fetch(B+'/cmd?'+c+'&d='+TE).then(a)}
+function cmd(c){return F('/cmd?'+c+'&d='+TE).then(a)}
 function k(c){busyU=Date.now()+3000;upd();return cmd(c)}  // comandos que alternan: bloquea el botón hasta ver el cambio
-function a(){fetch(B+'/estado?d='+TE).then(r=>r.json()).then(e=>{
+function a(){F('/estado?d='+TE).then(r=>r.json()).then(e=>{
 const p=E?E.est:'';if(p!=e.est)busyU=0;
 if(enC(e.est)){if(Date.now()>canc)canc=0;fin=null;finC=0}  // una lectura en vuelo aún puede decir CORRIENDO tras cancelar
 else if(!fin&&!finC){if(e.est=='FIN')fin={i:e.ciclos.indexOf(e.ciclo)};else if(enC(p)&&(e.est=='REGRESO'||e.est=='APAGADA')&&!canc)fin={i:E.ciclos.indexOf(E.ciclo),panel:1}}
@@ -46,7 +47,7 @@ E=e;tE=Date.now();AM=e.actResta?Math.max(AM,e.actResta):0;$('offline').hidden=tr
 function ir(x){S=x;ver()}
 function atras(){ir(S=='cfg'?'cat':'home')}
 function elegir(i){sel=i;S='cfg';fin=null;finC=1;selU=Date.now()+2500;if(E.est=='ESPERA')cmd('ciclo='+i);else{needSel=1;if(E.est=='APAGADA')k('b=power')}ver()}
-function iniciar(){if(needSel||E.est!='ESPERA')return;busyU=Date.now()+3000;upd();(E.pos!=sel?fetch(B+'/cmd?ciclo='+sel+'&d='+TE):Promise.resolve()).then(()=>cmd('b=inicio'))}
+function iniciar(){if(needSel||E.est!='ESPERA')return;busyU=Date.now()+3000;upd();(E.pos!=sel?F('/cmd?ciclo='+sel+'&d='+TE):Promise.resolve()).then(()=>cmd('b=inicio'))}
 function cerrarFin(){fin=null;finC=1;ir('home')}
 function conf(q,n,f){$('question').textContent=q;$('note').textContent=n;$('yes').onclick=()=>{$('modal').close();f()};$('modal').showModal()}
 function cancelar(){conf('¿Cancelar el ciclo?','Se detiene todo. El agua que haya no se drena. Espera a que el canasto se detenga antes de abrir',()=>{canc=Date.now()+3000;k('b=cancelar')})}
@@ -98,18 +99,18 @@ $('ya').hidden=!(e.paso=='LLENAR'&&r>0);$('yo').hidden=!e.yo;
 $('perilla').textContent=e.ciclos[e.pos]&&e.ciclos[e.pos]!=e.ciclo?`Perilla: ${e.ciclos[e.pos]} (se usará en el siguiente ciclo)`:'';
 $('pp').innerHTML=e.est=='PAUSA'?'<i></i>Reanudar':'<i class=bars></i>Pausar'}
 function avisos(){if(!TE){TE='lavadora-'+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');ss('t',TE)}if(/Android/.test(navigator.userAgent))location.href='intent://ntfy.sh/'+TE+'#Intent;scheme=ntfy;package=io.heckel.ntfy;end';else window.open('https://ntfy.sh/'+TE);upd()}  // Android: abre la app ntfy ya suscrita (o Play Store si falta)
-async function probar(){if(!TE)return alert('Primero toca Activar avisos');const r=await fetch(B+'/aviso?d='+TE);alert(r.ok?'Aviso enviado: revisa ntfy':await r.text())}
+async function probar(){if(!TE)return alert('Primero toca Activar avisos');const r=await F('/aviso?d='+TE);alert(r.ok?'Aviso enviado: revisa ntfy':await r.text())}
 function am(x,err){const m=$('msg');if(m){m.textContent=x;m.className=err?'danger':''}}
 async function cargar(){const ok=v=>{$('access').hidden=v;$('ajc').hidden=!v};if(!CL){ok(0);return am('Escribe la clave y toca Entrar')}
-const r=await fetch(B+'/ajustes/datos?k='+encodeURIComponent(CL));if(!r.ok){ok(0);return am('Clave incorrecta',1)}
+const r=await F('/ajustes/datos?k='+encodeURIComponent(CL));if(!r.ok){ok(0);return am('Clave incorrecta',1)}
 const d=await r.json();G.forEach(([i])=>$('a_'+i).value=d[i]);CY=d.ciclos;$('cy').value=Math.max(0,E.pos);verCy();ok(1);am('')}
 async function guardar(){const p=new URLSearchParams({k:CL});G.forEach(([i])=>p.set(i,$('a_'+i).value));const nc=$('a_nc').value;if(nc)p.set('clave',nc);
-const r=await fetch(B+'/ajustes',{method:'POST',body:p});am(r.ok?'Guardado ✔':await r.text(),!r.ok);if(r.ok&&nc){CL=nc;ss('k',CL);$('a_nc').value=''}}
+const r=await F('/ajustes',{method:'POST',body:p});am(r.ok?'Guardado ✔':await r.text(),!r.ok);if(r.ok&&nc){CL=nc;ss('k',CL);$('a_nc').value=''}}
 function verCy(){const i=$('cy').value;(CY[i]||[]).forEach((v,j)=>$('y'+j).value=v);[...US[i]].forEach((u,j)=>$('y'+j).parentElement.hidden=u!='1')}
 async function gCy(){const i=$('cy').value,p=new URLSearchParams({k:CL,i});['rem','lav','cen','on','off'].forEach((n,j)=>p.set(n,$('y'+j).value));
-const r=await fetch(B+'/ajustes/ciclo',{method:'POST',body:p});am(r.ok?'Ciclo guardado ✔':await r.text(),!r.ok);if(r.ok)CY[i]=[0,1,2,3,4].map(j=>+$('y'+j).value)}
-async function fab(){const r=await fetch(B+'/ajustes/fabrica',{method:'POST',body:new URLSearchParams({k:CL})});am(r.ok?'Reiniciando con valores de fábrica…':await r.text(),!r.ok);if(r.ok)setTimeout(cargar,6000)}
-function q(u){return fetch(B+u+'&k='+encodeURIComponent(CL)).then(r=>r.text().then(x=>{if(!r.ok)am(x,1);return r.ok}))}
+const r=await F('/ajustes/ciclo',{method:'POST',body:p});am(r.ok?'Ciclo guardado ✔':await r.text(),!r.ok);if(r.ok)CY[i]=[0,1,2,3,4].map(j=>+$('y'+j).value)}
+async function fab(){const r=await F('/ajustes/fabrica',{method:'POST',body:new URLSearchParams({k:CL})});am(r.ok?'Reiniciando con valores de fábrica…':await r.text(),!r.ok);if(r.ok)setTimeout(cargar,6000)}
+function q(u){return F(u+'&k='+encodeURIComponent(CL)).then(r=>r.text().then(x=>{if(!r.ok)am(x,1);return r.ok}))}
 function on(e){e.preventDefault();$('hold').setPointerCapture(e.pointerId);am('');t0=Date.now();q('/ajustes/act?on=1');iv=setInterval(()=>{q('/ajustes/act?on=1');$('hold').textContent='Moviendo… '+((Date.now()-t0)/1000).toFixed(1)+' s'},400)}
 function off(){if(!iv)return;clearInterval(iv);iv=0;q('/ajustes/act?on=0');$('hold').textContent='Mantén presionado · último: '+((Date.now()-t0)/1000).toFixed(1)+' s'}
 document.addEventListener('visibilitychange',()=>{if(document.hidden)off()});
