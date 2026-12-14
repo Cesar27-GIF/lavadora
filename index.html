@@ -73,7 +73,7 @@ else if(s=='aj')h=`<div id=access><label>Clave<input type=password id=pw autocom
 <section><h2>Panel técnico</h2><div id=led></div></section></div><p id=msg role=status></p><button class=danger type=button onclick=reset()>Reset total</button>`;
 P.innerHTML=h;$('steps')&&($('steps').dataset.c='')}
 function upd(){const e=E;if(!e)return;const b=Date.now()<busyU;document.querySelectorAll('[data-k]').forEach(x=>x.disabled=b);
-$('topic').textContent=TE;$('avt').textContent=!TE?'Instala ntfy en Android o iPhone → + → toca Activar y suscríbete al tema':e.yo?'✔ Este teléfono recibirá el aviso al terminar':'Llegará cuando enciendas o inicies desde este teléfono. Tema ntfy:';
+$('topic').textContent=TE;$('avt').textContent=!TE?(H?'Toca Activar: los avisos llegan como notificación emergente de esta app, sin instalar nada':'Instala ntfy en Android o iPhone → + → toca Activar y suscríbete al tema'):e.yo?'✔ Este teléfono recibirá el aviso al terminar':'Llegará cuando enciendas o inicies desde este teléfono. Tema ntfy:';
 if($('hest'))$('hest').textContent=e.est=='APAGADA'?'Apagada':'Encendida';
 if($('nv')){[...$('nv').children].forEach(x=>x.classList.toggle('on',+x.dataset.v===e.nivel));$('man').hidden=e.nivel!=-1}
 if($('dura'))$('dura').textContent=e.pos==sel&&e.total?(e.nivel<0?'hasta ':'')+du(e.total):'';
@@ -98,8 +98,12 @@ $('fill').hidden=e.paso!='LLENAR';if(e.paso=='LLENAR')$('fill').textContent=`Lle
 $('ya').hidden=!(e.paso=='LLENAR'&&r>0);$('yo').hidden=!e.yo;
 $('perilla').textContent=e.ciclos[e.pos]&&e.ciclos[e.pos]!=e.ciclo?`Perilla: ${e.ciclos[e.pos]} (se usará en el siguiente ciclo)`:'';
 $('pp').innerHTML=e.est=='PAUSA'?'<i></i>Reanudar':'<i class=bars></i>Pausar'}
-function avisos(){if(!TE){TE='lavadora-'+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');ss('t',TE)}if(/Android/.test(navigator.userAgent))location.href='intent://ntfy.sh/'+TE+'#Intent;scheme=ntfy;package=io.heckel.ntfy;end';else window.open('https://ntfy.sh/'+TE);upd()}  // Android: abre la app ntfy ya suscrita (o Play Store si falta)
-async function probar(){if(!TE)return alert('Primero toca Activar avisos');const r=await F('/aviso?d='+TE);alert(r.ok?'Aviso enviado: revisa ntfy':await r.text())}
+const VK='BEMjM0sNxh41x0a6Lz3YaqkJ7AUhZefxsOQgw-at69i0fM1CybVBcj7-QQXf4N_tPCgFnOXdRbQ5jrSrr9Yg9Lc';  // clave Web Push de ntfy.sh (ntfy.sh/config.js); si ntfy la cambia, hay que actualizarla
+async function push(){const g=await navigator.serviceWorker.register('sw.js');await navigator.serviceWorker.ready;const k=Uint8Array.from(atob(VK.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0)),s=(await g.pushManager.getSubscription())||await g.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:k}),j=s.toJSON(),r=await fetch('https://ntfy.sh/v1/webpush',{method:'POST',body:JSON.stringify({endpoint:j.endpoint,auth:j.keys.auth,p256dh:j.keys.p256dh,topics:[TE]})});if(!r.ok)throw Error('ntfy '+r.status)}
+async function avisos(){if(!TE){TE='lavadora-'+[...crypto.getRandomValues(new Uint8Array(8))].map(x=>x.toString(16).padStart(2,'0')).join('');ss('t',TE)}
+if(H&&'PushManager' in window){try{if(await Notification.requestPermission()!='granted')throw Error('Permite las notificaciones de este sitio');await push();ss('pw','1');upd();alert('Avisos activados en este teléfono')}catch(e){alert('No se activaron los avisos: '+e.message)}return}
+if(/Android/.test(navigator.userAgent))location.href='intent://ntfy.sh/'+TE+'#Intent;scheme=ntfy;package=io.heckel.ntfy;end';else window.open('https://ntfy.sh/'+TE);upd()}  // Android: abre la app ntfy ya suscrita (o Play Store si falta)
+async function probar(){if(!TE)return alert('Primero toca Activar avisos');const r=await F('/aviso?d='+TE);alert(r.ok?'Aviso enviado: debe aparecer una notificación':await r.text())}
 function am(x,err){const m=$('msg');if(m){m.textContent=x;m.className=err?'danger':''}}
 async function cargar(){const ok=v=>{$('access').hidden=v;$('ajc').hidden=!v};if(!CL){ok(0);return am('Escribe la clave y toca Entrar')}
 const r=await F('/ajustes/datos?k='+encodeURIComponent(CL));if(!r.ok){ok(0);return am('Clave incorrecta',1)}
@@ -116,5 +120,7 @@ function off(){if(!iv)return;clearInterval(iv);iv=0;q('/ajustes/act?on=0');$('ho
 document.addEventListener('visibilitychange',()=>{if(document.hidden)off()});
 function m(p){q('/ajustes/act?marcar='+p).then(ok=>ok&&am('Posición guardada ✔'))}
 if(H){const o=$('offline');o.innerHTML+='<br><u>Toca si no conecta: \u00bfest\u00e1s en la WiFi de casa? Cambiar direcci\u00f3n</u>';o.onclick=()=>{const v=prompt('Direcci\u00f3n de la lavadora (ej. 192.168.1.50 o lavadora.local)',B.slice(7));if(v){ss('ip','http://'+v.trim().replace(/^https?:\/\//,'').replace(/\/+$/,''));location.reload()}}}
+if(H&&gs('pw')&&TE&&Notification.permission=='granted')push().catch(()=>{});  // renueva la suscripción en cada apertura
+history.replaceState(0,'');history.pushState(1,'');addEventListener('popstate',()=>{const d=$('modal');if(d.open){d.close();history.pushState(1,'')}else if(S!='home'){atras();history.pushState(1,'')}else history.back()});  // atrás del teléfono = flecha de la app (la lavadora sigue con su ciclo); en inicio sale
 a();setInterval(a,1000);setInterval(upd,250);
 </script></body></html>
