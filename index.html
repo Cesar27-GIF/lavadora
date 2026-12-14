@@ -27,8 +27,8 @@ const US=['11111','10000','01011','00100','00100','11111','11111','11111','11111
 const G=[['lav','Exprimido → Lavado',1,60,.1],['tex','Lavado → Exprimido',1,60,.1],['l0','Llenado chica',10,1200,1],['l1','Llenado mediana',10,1200,1],['l2','Llenado grande',10,1200,1],['dren','Drenado previo',10,600,1],['rojo','LED rojo · No abrir',30,300,1]];
 const LN=['Llenado','Remojo','Lavado','Enjuague','Drenar/Exprimir','No abrir'],RC=590.6;
 // Abierta desde el sitio https (instalable en cualquier teléfono): habla con la lavadora por la red de casa
-const H=location.protocol=='https:',B=H?(gs('ip')||'http://lavadora.local'):'';
-const F=(u,o)=>fetch(B+u,H?{...o,targetAddressSpace:'local'}:o);  // permiso de red local de Chrome: deja pedir http a la lavadora desde https
+const H=location.protocol=='https:',C=[...new Set([gs('ip'),'http://lavadora.local','http://192.168.1.38'].filter(Boolean))];let B=H?C[0]:'',ok=0;
+const F=async(u,o)=>{if(!H)return fetch(u,o);const q={...o,targetAddressSpace:'local'};for(let i=0;;i++){const b=ok?B:C[(C.indexOf(B)+i)%C.length];try{const r=await fetch(b+u,q);ok=1;if(b!=B){B=b;ss('ip',b)}return r}catch(e){if(ok||i>=C.length-1)throw e}}};  // permiso de red local de Chrome: deja pedir http desde https. Android no resuelve .local: hasta la 1a conexion prueba nombre, IP guardada y la IP fija; despues se queda con la que funcionó
 if(H&&(/iPhone|iPad|iPod/.test(navigator.userAgent)||navigator.platform=='MacIntel'&&navigator.maxTouchPoints>1))location.replace('http://lavadora.local/');  // Safari bloquea http desde https: en iPhone se usa directa
 let E=null,tE=0,AM=0,S='home',tab='a',sel=-1,needSel=0,selU=0,fin=null,finC=0,canc=0,busyU=0,scr='',CY=[],CL=gs('k'),TE=gs('t'),iv=0,t0=0;
 const enC=x=>x=='CORRIENDO'||x=='PAUSA',mm=ms=>{const s=Math.ceil(ms/1000);return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')},du=ms=>{const m=Math.round(ms/60000);return m>=60?Math.floor(m/60)+' h '+m%60+' min':m+' min'};
