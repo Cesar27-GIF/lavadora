@@ -49,13 +49,13 @@ function atras(){ir(S=='cfg'?'cat':'home')}
 function elegir(i){sel=i;S='cfg';fin=null;finC=1;selU=Date.now()+2500;if(E.est=='ESPERA')cmd('ciclo='+i);else{needSel=1;if(E.est=='APAGADA')k('b=power')}ver()}
 function iniciar(){if(needSel||E.est!='ESPERA')return;busyU=Date.now()+3000;upd();(E.pos!=sel?F('/cmd?ciclo='+sel+'&d='+TE):Promise.resolve()).then(()=>cmd('b=inicio'))}
 function cerrarFin(){fin=null;finC=1;ir('home')}
-function conf(q,n,f){$('question').textContent=q;$('note').textContent=n;$('yes').onclick=()=>{$('modal').close();f()};$('modal').showModal()}
+function conf(q,n,f){if(!hp){history.pushState(1,'');hp=1}$('question').textContent=q;$('note').textContent=n;$('yes').onclick=()=>{$('modal').close();f()};$('modal').showModal()}
 function cancelar(){conf('¿Cancelar el ciclo?','Se detiene todo. El agua que haya no se drena. Espera a que el canasto se detenga antes de abrir',()=>{canc=Date.now()+3000;k('b=cancelar')})}
 function reset(){conf('¿Reset total?','Cancela todo, regresa el actuador y reinicia la lavadora.',()=>{canc=Date.now()+3000;k('b=reset')})}
 const RING='<div id=ring><svg viewBox="0 0 200 200"><circle cx=100 cy=100 r=94 /><circle id=arc cx=100 cy=100 r=94 stroke-dasharray=590.6 /></svg><div id=inside><div id=phase aria-live=polite></div><div id=clock role=timer></div><small id=pct></small></div></div>';
 function pant(){const e=E;if(S=='aj')return'aj';if(fin)return'fin';if(enC(e.est))return'run';if(e.est=='REGRESO')return'reg';
 if((S=='cat'||S=='cfg')&&(e.est=='ESPERA'||needSel))return S;S='home';return'home'}
-function ver(){if(!E)return;const s=pant(),key=s+(s=='cat'?tab:s=='cfg'?sel:s=='home'?E.est:s=='fin'?fin.i:'');
+let hp=0;function ver(){if(S!='home'&&!hp){history.pushState(1,'');hp=1}if(!E)return;const s=pant(),key=s+(s=='cat'?tab:s=='cfg'?sel:s=='home'?E.est:s=='fin'?fin.i:'');
 if(key!=scr){scr=key;dibujar(s);if(s=='aj'){cargar();const h=$('hold');h.addEventListener('pointerdown',on);['pointerup','pointercancel'].forEach(v=>h.addEventListener(v,off))}}
 upd()}
 function dibujar(s){const e=E,st=$('status'),T={home:'Mi lavadora',cat:'Elige un ciclo',cfg:'Ajustes de lavado',aj:'Ajustes',fin:fin&&CI[fin.i]&&CI[fin.i][4]?'Fin con agua':'Ciclo terminado',reg:'Regresando el actuador…',run:''};
@@ -121,6 +121,6 @@ document.addEventListener('visibilitychange',()=>{if(document.hidden)off()});
 function m(p){q('/ajustes/act?marcar='+p).then(ok=>ok&&am('Posición guardada ✔'))}
 if(H){const o=$('offline');o.innerHTML+='<br><u>Toca si no conecta: \u00bfest\u00e1s en la WiFi de casa? Cambiar direcci\u00f3n</u>';o.onclick=()=>{const v=prompt('Direcci\u00f3n de la lavadora (ej. 192.168.1.50 o lavadora.local)',B.slice(7));if(v){ss('ip','http://'+v.trim().replace(/^https?:\/\//,'').replace(/\/+$/,''));location.reload()}}}
 if(H&&gs('pw')&&TE&&Notification.permission=='granted')push().catch(()=>{});  // renueva la suscripción en cada apertura
-history.replaceState(0,'');history.pushState(1,'');addEventListener('popstate',()=>{const d=$('modal');if(d.open){d.close();history.pushState(1,'')}else if(S!='home'){atras();history.pushState(1,'')}else history.back()});  // atrás del teléfono = flecha de la app (la lavadora sigue con su ciclo); en inicio sale
+addEventListener('popstate',()=>{hp=0;const d=$('modal');if(d.open)d.close();else if(S!='home')atras();ver()});  // atrás del teléfono = flecha de la app (la lavadora sigue con su ciclo); en inicio sale
 a();setInterval(a,1000);setInterval(upd,250);
 </script></body></html>
