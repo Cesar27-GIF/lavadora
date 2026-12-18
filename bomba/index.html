@@ -1,0 +1,51 @@
+<!DOCTYPE html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="theme-color" content="#eef1f7"><meta name="robots" content="noindex"><title>Bomba y centrifugado</title>
+<style>
+*{box-sizing:border-box}body{margin:0;padding:24px 22px 40px;background:#eef1f7;color:#1a2233;font:16px/1.4 system-ui,Segoe UI,Roboto,sans-serif;max-width:520px;margin:auto}
+h1{font-size:26px;margin:28px 0 6px}.sub{color:#5b6577;font-size:14px;margin:0 0 18px}
+.card{background:#fff;border-radius:22px;padding:22px;margin-bottom:16px;box-shadow:0 1px 3px #0001}
+#est{font-size:17px}#t{font-size:76px;font-weight:800;letter-spacing:-1px;line-height:1.1;margin:8px 0 14px;font-variant-numeric:tabular-nums}
+#bar{height:8px;border-radius:8px;background:#e3e6ec;overflow:hidden;margin-bottom:12px}#bar i{display:block;height:100%;width:0;background:#2b5fe0}
+.fila{display:flex;justify-content:space-between;padding:11px 0;border-bottom:1px solid #eceef3}.fila:last-child{border:0}.fila b.on{color:#0a8f4d}
+button{display:block;width:100%;border:0;border-radius:14px;padding:17px;margin-bottom:11px;font-weight:700;font-size:17px;font-family:inherit;color:#fff;background:#2b5fe0}
+button.rojo{background:#d9382e}button:disabled{opacity:.4}#con{font-size:14px;color:#5b6577;margin-top:4px}#con.ok{color:#0a8f4d}
+</style></head><body>
+<h1>Bomba y centrifugado</h1><p class="sub">Drenado 1 min · centrifugado 3 min (la bomba se suma desde el minuto 1,5)</p>
+<div class="card"><div id="est">Conectando…</div><div id="t">00:00</div><div id="bar"><i id="fill"></i></div>
+<div class="fila"><span>Drenado (bomba)</span><b id="b">Apagado</b></div><div class="fila"><span>Centrifugado</span><b id="c">Apagado</b></div></div>
+<div class="card"><button id="ini" disabled>Iniciar</button><button id="sig" disabled>Siguiente etapa</button><button id="can" class="rojo" disabled>Cancelar todo</button><div id="con">Sin conexión</div></div>
+<script>
+// Cliente MQTT mínimo (QoS 0) sobre WebSocket seguro: sin librerías de terceros, porque esta página maneja el secreto del enlace.
+const TOKEN=(location.hash.slice(1)||localStorage.getItem('bomba')||'').trim();
+if(location.hash.slice(1))localStorage.setItem('bomba',TOKEN);
+const $=i=>document.getElementById(i),T_EST='lav/'+TOKEN+'/est',T_CMD='lav/'+TOKEN+'/cmd',enc=new TextEncoder,dec=new TextDecoder;
+let ws=null,ok=false,est=null,rx=0,ping=0;
+const str=s=>{const b=enc.encode(s);return[b.length>>8,b.length&255,...b]};
+const rem=n=>{const o=[];do{let d=n%128;n=Math.floor(n/128);if(n)d|=128;o.push(d)}while(n);return o};
+const pkt=(h,body)=>new Uint8Array([h,...rem(body.length),...body]);
+function conectar(){
+  if(!TOKEN){$('est').textContent='Falta el enlace con la clave (termina en #…)';return}
+  ws=new WebSocket('wss://broker.emqx.io:8084/mqtt','mqtt');ws.binaryType='arraybuffer';
+  ws.onopen=()=>ws.send(pkt(0x10,[...str('MQTT'),4,2,0,30,...str('web-'+Math.random().toString(16).slice(2,10))]));
+  ws.onmessage=e=>{const b=new Uint8Array(e.data);let i=0;
+    while(i<b.length){const h=b[i++];let n=0,m=1,d;do{d=b[i++];n+=(d&127)*m;m*=128}while(d&128);const p=b.subarray(i,i+n);i+=n;
+      if(h>>4==2){ok=true;ws.send(pkt(0x82,[0,1,...str(T_EST),0]));clearInterval(ping);ping=setInterval(()=>ws.readyState==1&&ws.send(new Uint8Array([0xC0,0])),20000)}
+      else if(h>>4==3){const tl=p[0]<<8|p[1];if(dec.decode(p.subarray(2,2+tl))==T_EST){try{est=JSON.parse(dec.decode(p.subarray(2+tl)));rx=performance.now()}catch(_){}}}}
+    pintar()};
+  ws.onclose=()=>{ok=false;clearInterval(ping);pintar();setTimeout(conectar,3000)};
+  ws.onerror=()=>ws.close();
+}
+const enviar=c=>ok&&ws.send(pkt(0x30,[...str(T_CMD),...enc.encode(c)]));
+['ini:iniciar','sig:siguiente','can:cancelar'].forEach(x=>{const[i,c]=x.split(':');$(i).onclick=()=>enviar(c)});
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return String(s/60|0).padStart(2,'0')+':'+String(s%60).padStart(2,'0')};
+function pintar(){
+  const vivo=ok&&est&&est.on&&performance.now()-rx<8000,corre=vivo&&est.e>0;
+  const el=corre?Math.min(est.d,est.t+(performance.now()-rx)):0;
+  $('est').textContent=!ok?'Conectando…':!vivo?'Placa sin conexión':['En espera','Drenando','Centrifugando'][est.e];
+  $('t').textContent=corre?mmss(est.d-el):'00:00';$('fill').style.width=corre?(100*el/est.d)+'%':'0';
+  $('b').textContent=vivo&&est.b?'Encendido':'Apagado';$('b').className=vivo&&est.b?'on':'';
+  $('c').textContent=vivo&&est.c?'Encendido':'Apagado';$('c').className=vivo&&est.c?'on':'';
+  $('ini').disabled=!vivo||corre;$('sig').disabled=!corre;$('can').disabled=!vivo;
+  $('con').textContent=vivo?'Conectado a la placa':ok?'Sin conexión con la placa':'Sin conexión';$('con').className=vivo?'ok':'';
+}
+setInterval(pintar,250);conectar();
+</script></body></html>
